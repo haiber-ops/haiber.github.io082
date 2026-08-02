@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>花粉过敏医疗地图 - 北京</title>
+    <script src="https://webapi.amap.com/maps?v=1.4.15&plugin=AMap.ToolBar,AMap.Scale,AMap.MarkerClusterer"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&display=swap');
+
+        :root {
+            --primary-color: #10b981;
+            --primary-dark: #059669;
+            --hospital-color: #ef4444;
+            --pharmacy-color: #3b82f6;
+            --warning-color: #f59e0b;
+            --bg-gradient-start: #ecfdf5;
+            --bg-gradient-mid: #f0fdf4;
+            --bg-gradient-end: #dcfce7;
+            --card-bg: rgba(255, 255, 255, 0.95);
+            --card-border: rgba(16, 185, 129, 0.15);
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 8px 24px rgba(16, 185, 129, 0.15);
+            --shadow-lg: 0 16px 48px rgba(16, 185, 129, 0.2);
+            --radius-sm: 6px;
+            --radius-md: 12px;
+            --radius-lg: 20px;
+            --radius-xl: 28px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Noto Sans SC', sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, var(--bg-gradient-start) 0%, var(--bg-gradient-mid) 50%, var(--bg-gradient-end) 100%);
+            background-attachment: fixed;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                radial-gradient(circle at 20% 30%, rgba(16, 185, 129, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 80% 70%, rgba(59, 130, 246, 0.06) 0%, transparent 50%),
+                radial-gradient(circle at 50% 50%, rgba(245, 158, 11, 0.04) 0%, transparent 60%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .app-container {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            height: 100vh;
+        }
+
+        .sidebar {
+            width: 380px;
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-right: 1px solid var(--card-border);
+            box-shadow: var(--shadow-lg);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .sidebar-header {
+            padding: 28px 24px;
+            background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .sidebar-header::before {
+            content: '🌸';
+            position: absolute;
+            right: -30px;
+            top: -30px;
+            font-size: 140px;
+            opacity: 0.12;
+        }
+
+        .sidebar-header::after {
+            content: '🌿';
+            position: absolute;
+            right: 30px;
+            bottom: -15px;
+            font-size: 80px;
+            opacity: 0.12;
+        }
+
+        .header-title {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            position: relative;
+            z-index: 1;
+            letter-spacing: 2px;
+        }
+
+        .header-subtitle {
+            font-size: 13px;
+            opacity: 0.9;
+            font-weight: 300;
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .pollen-level {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+            margin-top: 12px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .pollen-level.high { background: rgba(239, 68, 68, 0.2); color: #fecaca; }
+        .pollen-level.medium { background: rgba(245, 158, 11, 0.2); color: #fef3c7; }
+        .pollen-level.low { background: rgba(16, 185, 129, 0.2); color: #bbf7d0; }
+
+        .search-section {
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        .search-box {
+            position: relative;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-secondary);
+            font-size: 16px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 16px 12px 44px;
+            border: 2px solid var(--card-border);
+            border-radius: var(--radius-md);
+            font-size: 14px;
+            color: var(--text-primary);
+            background: rgba(248, 250, 252, 0.8);
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            outline: none;
+        }
+
+        .search-input:focus {
+            border-color: var(--primary-color);
+            background: white;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+        }
+
+        .filter-section {
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        .filter-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .filter-title::before {
+            content: '';
+            width: 4px;
+            height: 14px;
+            background: var(--primary-color);
+            border-radius: 2px;
+        }
+
+        .filter-tabs {
+            display: flex;
+            gap: 8px;
+        }
+
+        .filter-tab {
+            flex: 1;
+            padding: 10px 12px;
+            border: 2px solid var(--card-border);
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .filter-tab:hover {
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+        }
+
+        .filter-tab.active {
+            background: var(--primary-color);
+            border-color: var(--primary-color);
+            color: white;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+        }
+
+        .services-filter {
+            margin-top: 14px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .service-tag {
+            padding: 6px 12px;
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            font-size: 12px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .service-tag:hover {
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+        }
+
+        .service-tag.active {
+            background: rgba(16, 185, 129, 0.1);
+            border-color: var(--primary-color);
+            color: var(--primary-dark);
+            font-weight: 500;
+        }
+
+        .list-section {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 24px;
+        }
+
+        .list-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .list-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .list-count {
+            font-size: 13px;
+            color: var(--text-secondary);
+            background: rgba(100, 116, 139, 0.1);
+            padding: 4px 10px;
+            border-radius: 10px;
+        }
+
+        .location-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .location-card {
+            background: white;
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            cursor: pointer;
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .location-card::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            transition: background 0.3s ease;
+        }
+
+        .location-card:hover {
+            box-shadow: var(--shadow-md);
+            transform: translateX(6px);
+        }
+
+        .location-card.hospital::before {
+            background: var(--hospital-color);
+        }
+
+        .location-card.pharmacy::before {
+            background: var(--pharmacy-color);
+        }
+
+        .location-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 8px;
+        }
+
+        .location-name {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .location-badge {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 8px;
+            font-weight: 500;
+        }
+
+        .location-badge.hospital {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--hospital-color);
+        }
+
+        .location-badge.pharmacy {
+            background: rgba(59, 130, 246, 0.1);
+            color: var(--pharmacy-color);
+        }
+
+        .location-address {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+            line-height: 1.5;
+        }
+
+        .location-services {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .location-service {
+            font-size: 11px;
+            padding: 3px 8px;
+            background: rgba(16, 185, 129, 0.08);
+            color: var(--primary-dark);
+            border-radius: 6px;
+        }
+
+        .map-container {
+            flex: 1;
+            position: relative;
+            padding: 20px;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-xl);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .map-controls {
+            position: absolute;
+            top: 30px;
+            right: 30px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .map-control-btn {
+            width: 44px;
+            height: 44px;
+            background: white;
+            border: none;
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-md);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            transition: all 0.3s ease;
+        }
+
+        .map-control-btn:hover {
+            background: var(--bg-gradient-start);
+            transform: scale(1.05);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .legend {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            z-index: 10000;
+            background: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(10px);
+            padding: 20px 24px;
+            border-radius: var(--radius-md);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+            border: 1px solid rgba(16, 185, 129, 0.1);
+        }
+
+        .legend-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .legend-title::before {
+            content: '';
+            width: 3px;
+            height: 14px;
+            background: var(--primary-color);
+            border-radius: 2px;
+        }
+
+        .legend-items {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .legend-marker {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+            border: 3px solid white;
+        }
+
+        .legend-marker.hospital {
+            background: var(--hospital-color);
+        }
+
+        .legend-marker.pharmacy {
+            background: var(--pharmacy-color);
+        }
+
+        .legend-text {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        .info-panel {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            z-index: 1000;
+            background: white;
+            padding: 20px 24px;
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-lg);
+            display: flex;
+            gap: 24px;
+        }
+
+        .info-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .info-icon {
+            width: 40px;
+            height: 40px;
+            background: rgba(16, 185, 129, 0.1);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+
+        .info-content {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .info-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--primary-dark);
+        }
+
+        .info-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-secondary);
+        }
+
+        .no-results .icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+            opacity: 0.5;
+        }
+
+        .no-results-text {
+            font-size: 14px;
+        }
+
+        .info-window-content {
+            width: 280px;
+            padding: 0;
+        }
+
+        .iw-header {
+            padding: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .iw-header.hospital {
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.1), rgba(239, 68, 68, 0.05));
+        }
+
+        .iw-header.pharmacy {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(59, 130, 246, 0.05));
+        }
+
+        .iw-name {
+            font-size: 16px;
+            font-weight: 600;
+            color: #059669;
+        }
+
+        .iw-badge {
+            font-size: 11px;
+            padding: 3px 10px;
+            border-radius: 10px;
+            font-weight: 500;
+        }
+
+        .iw-badge.hospital {
+            background: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
+        }
+
+        .iw-badge.pharmacy {
+            background: rgba(59, 130, 246, 0.15);
+            color: #3b82f6;
+        }
+
+        .iw-body {
+            padding: 16px;
+        }
+
+        .iw-address, .iw-phone, .iw-hours {
+            font-size: 13px;
+            color: #64748b;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            line-height: 1.5;
+        }
+
+        .iw-services-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .iw-services-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+
+        .iw-service-tag {
+            font-size: 11px;
+            padding: 4px 10px;
+            background: rgba(16, 185, 129, 0.1);
+            color: #059669;
+            border-radius: 12px;
+            font-weight: 500;
+        }
+
+        .iw-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .iw-btn {
+            flex: 1;
+            padding: 10px 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .iw-btn-primary {
+            background: #10b981;
+            color: white;
+        }
+
+        .iw-btn-primary:hover {
+            background: #059669;
+        }
+
+        .iw-btn-secondary {
+            background: #f8fafc;
+            color: #64748b;
+            border: 1px solid #e2e8f0;
+        }
+
+        .iw-btn-secondary:hover {
+            background: rgba(16, 185, 129, 0.08);
+            color: #059669;
+            border-color: #10b981;
+        }
+
+        @media (max-width: 768px) {
+            .app-container {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+                height: 55vh;
+            }
+
+            .map-container {
+                padding: 12px;
+                flex: 1;
+            }
+
+            .legend {
+                display: none;
+            }
+
+            .info-panel {
+                left: 12px;
+                right: 12px;
+                bottom: 12px;
+                gap: 16px;
+                padding: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <div class="header-title">花粉过敏医疗地图</div>
+                <div class="header-subtitle">📍 北京市 · 快速找到医院与药店</div>
+                <div class="pollen-level high">
+                    <span>🌡️</span>
+                    <span>今日花粉浓度：高 (4级)</span>
+                </div>
+            </div>
+
+            <div class="search-section">
+                <div class="search-box">
+                    <span class="search-icon">🔍</span>
+                    <input type="text" class="search-input" id="searchInput" placeholder="搜索医院、药店或地址...">
+                </div>
+            </div>
+
+            <div class="filter-section">
+                <div class="filter-title">筛选类型</div>
+                <div class="filter-tabs">
+                    <button class="filter-tab active" data-filter="all">
+                        <span>📍</span>
+                        <span>全部</span>
+                    </button>
+                    <button class="filter-tab" data-filter="hospital">
+                        <span>🏥</span>
+                        <span>医院</span>
+                    </button>
+                    <button class="filter-tab" data-filter="pharmacy">
+                        <span>💊</span>
+                        <span>药店</span>
+                    </button>
+                </div>
+
+                <div class="services-filter">
+                    <button class="service-tag active" data-service="all">全部服务</button>
+                    <button class="service-tag" data-service="过敏专科">过敏专科</button>
+                    <button class="service-tag" data-service="OTC药品">OTC药品</button>
+                    <button class="service-tag" data-service="急诊">急诊</button>
+                    <button class="service-tag" data-service="送药上门">送药上门</button>
+                </div>
+            </div>
+
+            <div class="list-section">
+                <div class="list-header">
+                    <span class="list-title">附近医疗机构</span>
+                    <span class="list-count" id="resultCount">20</span>
+                </div>
+                <div class="location-list" id="locationList"></div>
+            </div>
+        </div>
+
+        <div class="map-container">
+            <div id="map"></div>
+            <div class="map-controls">
+                <button class="map-control-btn" id="resetBtn" title="重置视图">↺</button>
+            </div>
+            <div class="legend">
+                <div class="legend-title">图例</div>
+                <div class="legend-items">
+                    <div class="legend-item">
+                        <div class="legend-marker hospital">🏥</div>
+                        <span class="legend-text">医院</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-marker pharmacy">💊</div>
+                        <span class="legend-text">药店</span>
+                    </div>
+                </div>
+            </div>
+            <div class="info-panel">
+                <div class="info-item">
+                    <div class="info-icon">🏥</div>
+                    <div class="info-content">
+                        <span class="info-value">8</span>
+                        <span class="info-label">医院</span>
+                    </div>
+                </div>
+                <div class="info-item">
+                    <div class="info-icon">💊</div>
+                    <div class="info-content">
+                        <span class="info-value">10</span>
+                        <span class="info-label">药店</span>
+                    </div>
+                </div>
+                <div class="info-item">
+                    <div class="info-icon">✅</div>
+                    <div class="info-content">
+                        <span class="info-value">6</span>
+                        <span class="info-label">过敏专科</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const hospitals = [
+            { id: 1, name: '北京协和医院', type: 'hospital', address: '东城区帅府园1号', phone: '010-65296114', hours: '8:00-20:00', lat: 39.911444, lng: 116.409722, services: ['过敏专科', '呼吸内科', '急诊', '过敏原检测'] },
+            { id: 2, name: '北京朝阳医院', type: 'hospital', address: '朝阳区工人体育场南路8号', phone: '010-85231000', hours: '8:00-21:00', lat: 39.925302, lng: 116.454602, services: ['过敏专科', '呼吸内科', '急诊', '脱敏治疗'] },
+            { id: 3, name: '北京大学人民医院', type: 'hospital', address: '西城区西直门南大街11号', phone: '010-88326666', hours: '8:00-20:00', lat: 39.936961, lng: 116.354215, services: ['过敏专科', '皮肤科', '急诊', '过敏原检测'] },
+            { id: 4, name: '北京儿童医院', type: 'hospital', address: '西城区南礼士路56号', phone: '010-59616161', hours: '24小时', lat: 39.912501, lng: 116.354367, services: ['儿科过敏', '急诊', '过敏原检测'] },
+            { id: 5, name: '中日友好医院', type: 'hospital', address: '朝阳区樱花园东街2号', phone: '010-84205566', hours: '8:00-20:00', lat: 39.974097, lng: 116.426883, services: ['过敏专科', '呼吸内科', '急诊', '中西医结合'] },
+            { id: 6, name: '北京友谊医院', type: 'hospital', address: '西城区永安路95号', phone: '010-63014411', hours: '8:00-21:00', lat: 39.885153, lng: 116.392125, services: ['过敏专科', '急诊科', '皮肤科'] },
+            { id: 7, name: '解放军总医院', type: 'hospital', address: '海淀区复兴路28号', phone: '010-68182255', hours: '8:00-20:00', lat: 39.904572, lng: 116.276578, services: ['过敏专科', '呼吸内科', '急诊', '脱敏治疗'] },
+            { id: 8, name: '北京世纪坛医院', type: 'hospital', address: '海淀区羊坊店铁医路10号', phone: '010-63925588', hours: '8:00-20:00', lat: 39.916667, lng: 116.313889, services: ['过敏专科', '皮肤科', '急诊'] }
+        ];
+
+        const pharmacies = [
+            { id: 9, name: '同仁堂药店', type: 'pharmacy', address: '西城区大栅栏街24号', phone: '010-63083740', hours: '9:00-21:00', lat: 39.895773, lng: 116.396263, services: ['OTC药品', '中药', '过敏原检测', '送药上门'] },
+            { id: 10, name: '金象大药房', type: 'pharmacy', address: '西城区西单北大街120号', phone: '010-66013377', hours: '8:30-21:30', lat: 39.916800, lng: 116.371500, services: ['OTC药品', '处方药', '送药上门'] },
+            { id: 11, name: '嘉事堂药店', type: 'pharmacy', address: '海淀区中关村大街27号', phone: '010-62560976', hours: '8:00-22:00', lat: 39.988200, lng: 116.319800, services: ['OTC药品', '处方药', '送药上门', '医疗咨询'] },
+            { id: 12, name: '大参林药店', type: 'pharmacy', address: '朝阳区望京街9号', phone: '010-64723388', hours: '8:00-22:00', lat: 39.996800, lng: 116.474200, services: ['OTC药品', '处方药', '送药上门', '过敏药专卖'] },
+            { id: 13, name: '海王星辰药店', type: 'pharmacy', address: '朝阳区三里屯路19号', phone: '010-64176666', hours: '8:30-21:00', lat: 39.938200, lng: 116.456800, services: ['OTC药品', '处方药', '送药上门'] },
+            { id: 14, name: '德威治大药房', type: 'pharmacy', address: '东城区东四十条22号', phone: '010-64002255', hours: '8:00-21:30', lat: 39.934800, lng: 116.428800, services: ['OTC药品', '处方药', '过敏药专卖', '医疗咨询'] },
+            { id: 15, name: '医保全新大药房', type: 'pharmacy', address: '海淀区知春路甲48号', phone: '010-82356699', hours: '8:00-22:00', lat: 39.982200, lng: 116.328200, services: ['OTC药品', '处方药', '医保定点', '送药上门'] },
+            { id: 16, name: '康佰馨大药房', type: 'pharmacy', address: '丰台区西四环南路52号', phone: '010-63813333', hours: '8:00-21:00', lat: 39.845800, lng: 116.285800, services: ['OTC药品', '处方药', '过敏药专卖'] },
+            { id: 17, name: '华源大药房', type: 'pharmacy', address: '朝阳区建国路88号', phone: '010-85891188', hours: '8:30-21:30', lat: 39.908200, lng: 116.482800, services: ['OTC药品', '处方药', '送药上门', '医疗咨询'] },
+            { id: 18, name: '京卫大药房', type: 'pharmacy', address: '西城区复兴门外大街25号', phone: '010-68013333', hours: '8:00-21:00', lat: 39.918800, lng: 116.356800, services: ['OTC药品', '处方药', '医保定点'] }
+        ];
+
+        const allLocations = [...hospitals, ...pharmacies];
+
+        let map;
+        let markers = {};
+        let infoWindow;
+        let currentFilter = 'all';
+        let currentService = 'all';
+        let currentSearch = '';
+
+        function initMap() {
+            map = new AMap.Map('map', {
+                center: [116.3972, 39.9163],
+                zoom: 12,
+                mapStyle: 'amap://styles/normal',
+                resizeEnable: true,
+                features: ['bg', 'road', 'building', 'point']
+            });
+
+            map.addControl(new AMap.ToolBar({ position: 'RB' }));
+            map.addControl(new AMap.Scale({ position: 'RB' }));
+
+            infoWindow = new AMap.InfoWindow({
+                offset: new AMap.Pixel(0, -30),
+                closeWhenClickMap: true
+            });
+
+            renderMarkers(allLocations);
+            renderList(allLocations);
+        }
+
+        function createMarkerIcon(type) {
+            const color = type === 'hospital' ? '#ef4444' : '#3b82f6';
+            const icon = type === 'hospital' ? '🏥' : '💊';
+            return `<div style="width:40px;height:40px;background:${color};border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;color:white;box-shadow:0 4px 12px rgba(0,0,0,0.2);border:3px solid white;line-height:1;margin:0;padding:0;box-sizing:border-box;">${icon}</div>`;
+        }
+
+        function createInfoWindowContent(loc) {
+            const typeBadge = loc.type === 'hospital' ? 
+                '<span class="iw-badge hospital">医院</span>' : 
+                '<span class="iw-badge pharmacy">药店</span>';
+            const servicesHtml = loc.services.map(s => 
+                `<span class="iw-service-tag">${s}</span>`
+            ).join('');
+
+            return `
+                <div class="info-window-content">
+                    <div class="iw-header ${loc.type}">
+                        <div class="iw-name">${loc.name}</div>
+                        ${typeBadge}
+                    </div>
+                    <div class="iw-body">
+                        <div class="iw-address"><span>📍</span><span>${loc.address}</span></div>
+                        <div class="iw-phone"><span>📞</span><span>${loc.phone}</span></div>
+                        <div class="iw-hours"><span>⏰</span><span>${loc.hours}</span></div>
+                        <div class="iw-services-title">服务项目</div>
+                        <div class="iw-services-list">${servicesHtml}</div>
+                        <div class="iw-actions">
+                            <button class="iw-btn iw-btn-primary" onclick="window.open('https://uri.amap.com/marker?position=${loc.lng},${loc.lat}&name=${encodeURIComponent(loc.name)}')">导航</button>
+                            <button class="iw-btn iw-btn-secondary" onclick="window.location.href='tel:${loc.phone}'">电话</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderMarkers(locations) {
+            Object.values(markers).forEach(marker => {
+                map.remove(marker);
+            });
+            markers = {};
+
+            locations.forEach(loc => {
+                const marker = new AMap.Marker({
+                    position: [loc.lng, loc.lat],
+                    content: createMarkerIcon(loc.type),
+                    title: loc.name,
+                    offset: new AMap.Pixel(-20, -20)
+                });
+
+                marker.on('click', function() {
+                    infoWindow.setContent(createInfoWindowContent(loc));
+                    infoWindow.open(map, marker.getPosition());
+                    highlightCard(loc.id);
+                });
+
+                map.add(marker);
+                markers[loc.id] = marker;
+            });
+        }
+
+        function renderList(locations) {
+            const listContainer = document.getElementById('locationList');
+            const countSpan = document.getElementById('resultCount');
+
+            countSpan.textContent = locations.length;
+
+            if (locations.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="no-results">
+                        <div class="icon">🔍</div>
+                        <div class="no-results-text">未找到匹配的医疗机构</div>
+                    </div>
+                `;
+                return;
+            }
+
+            const html = locations.map(loc => {
+                const typeBadge = loc.type === 'hospital' ? 
+                    '<span class="location-badge hospital">医院</span>' : 
+                    '<span class="location-badge pharmacy">药店</span>';
+                const servicesHtml = loc.services.map(s => 
+                    `<span class="location-service">${s}</span>`
+                ).join('');
+
+                return `
+                    <div class="location-card ${loc.type}" data-id="${loc.id}">
+                        <div class="location-header">
+                            <div class="location-name">${loc.type === 'hospital' ? '🏥' : '💊'} ${loc.name}</div>
+                            ${typeBadge}
+                        </div>
+                        <div class="location-address"><span>📍</span><span>${loc.address}</span></div>
+                        <div class="location-services">${servicesHtml}</div>
+                    </div>
+                `;
+            }).join('');
+
+            listContainer.innerHTML = html;
+
+            listContainer.querySelectorAll('.location-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    const id = parseInt(card.dataset.id);
+                    const loc = allLocations.find(l => l.id === id);
+                    if (loc) {
+                        map.setZoomAndCenter(15, [loc.lng, loc.lat]);
+                        const marker = markers[id];
+                        if (marker) {
+                            infoWindow.setContent(createInfoWindowContent(loc));
+                            infoWindow.open(map, marker.getPosition());
+                        }
+                    }
+                });
+            });
+        }
+
+        function highlightCard(id) {
+            document.querySelectorAll('.location-card').forEach(card => {
+                card.style.backgroundColor = '';
+                card.style.borderColor = '';
+            });
+            const card = document.querySelector(`.location-card[data-id="${id}"]`);
+            if (card) {
+                card.style.backgroundColor = 'rgba(16, 185, 129, 0.05)';
+                card.style.borderColor = 'rgba(16, 185, 129, 0.3)';
+                card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+
+        function applyFilters() {
+            let filtered = allLocations;
+
+            if (currentFilter !== 'all') {
+                filtered = filtered.filter(l => l.type === currentFilter);
+            }
+
+            if (currentService !== 'all') {
+                filtered = filtered.filter(l => l.services.includes(currentService));
+            }
+
+            if (currentSearch) {
+                const searchLower = currentSearch.toLowerCase();
+                filtered = filtered.filter(l => 
+                    l.name.toLowerCase().includes(searchLower) ||
+                    l.address.toLowerCase().includes(searchLower)
+                );
+            }
+
+            renderMarkers(filtered);
+            renderList(filtered);
+        }
+
+        document.querySelectorAll('.filter-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                currentFilter = tab.dataset.filter;
+                applyFilters();
+            });
+        });
+
+        document.querySelectorAll('.service-tag').forEach(tag => {
+            tag.addEventListener('click', () => {
+                document.querySelectorAll('.service-tag').forEach(t => t.classList.remove('active'));
+                tag.classList.add('active');
+                currentService = tag.dataset.service;
+                applyFilters();
+            });
+        });
+
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            currentSearch = e.target.value.trim();
+            applyFilters();
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            map.setZoomAndCenter(12, [116.3972, 39.9163]);
+            infoWindow.close();
+        });
+
+        window.addEventListener('resize', () => {
+            if (map) {
+                map.resize();
+            }
+        });
+
+        window.onload = initMap;
+    </script>
+</body>
+</html>
